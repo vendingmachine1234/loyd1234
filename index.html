@@ -1,0 +1,1804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Servo Control</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-color: #f8f9fa;
+      --text-color: #212529;
+      --primary-color: #4361ee;
+      --secondary-color: #3a0ca3;
+      --sunny-gradient: linear-gradient(135deg, #FFECB3, #FFC107);
+      --rainy-gradient: linear-gradient(135deg, #4A6FA5, #166088);
+      --cloudy-gradient: linear-gradient(135deg, #E3E5E8, #B0B5BA);
+      --default-gradient: linear-gradient(135deg, #f8f9fa, #e9ecef);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 20px;
+      transition: background 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow-x: hidden;
+    }
+html, body {
+
+    height: 100%;
+  }
+    /* Weather background effects */
+    .weather-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: -2;
+      opacity: 0.15;
+      transition: all 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Sunny effect */
+    .sun-effect {
+      background: var(--sunny-gradient);
+      background-size: 200% 200%;
+      animation: gradientPulse 15s ease infinite;
+    }
+
+    /* Rainy effect */
+    .rain-effect {
+      background: var(--rainy-gradient);
+    }
+
+    /* Cloudy effect */
+    .cloud-effect {
+      background: var(--cloudy-gradient);
+    }
+
+    /* Default effect */
+    .default-effect {
+      background: var(--default-gradient);
+    }
+
+    @keyframes gradientPulse {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Rain animation elements */
+    .rain-drop {
+      position: absolute;
+      width: 1px;
+      height: 15px;
+      background: rgba(255, 255, 255, 0.6);
+      border-radius: 1px;
+      animation: rainFall linear infinite;
+      z-index: -1;
+    }
+
+    @keyframes rainFall {
+      0% {
+        transform: translateY(-100vh) translateX(0);
+        opacity: 1;
+      }
+      70% {
+        opacity: 0.8;
+      }
+      100% {
+        transform: translateY(100vh) translateX(20px);
+        opacity: 0;
+      }
+    }
+
+    /* Sun rays animation */
+    .sun-ray {
+      position: absolute;
+      background: rgba(255, 214, 0, 0.15);
+      border-radius: 50%;
+      animation: sunPulse 8s ease-in-out infinite alternate;
+      z-index: -1;
+    }
+
+    @keyframes sunPulse {
+      0% { transform: scale(1); opacity: 0.1; }
+      100% { transform: scale(1.2); opacity: 0.2; }
+    }
+
+    /* Cloud animation */
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 50%;
+      filter: blur(8px);
+      animation: cloudMove linear infinite;
+      z-index: -1;
+    }
+
+    @keyframes cloudMove {
+      0% { transform: translateX(-10%); }
+      100% { transform: translateX(110%); }
+    }
+
+    .clothesline-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 350px;
+      background-color: rgba(255, 255, 255, 0.9);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      margin-top: 5px;
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: all 0.4s ease;
+    }
+
+    .clothesline-wrapper:hover {
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+      transform: translateY(-2px);
+    }
+
+    #rope-status {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-weight: 600;
+      color: #fff;
+      background-color: rgba(67, 97, 238, 0.9);
+      padding: 6px 12px 6px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      z-index: 10;
+      backdrop-filter: blur(4px);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #rope-status[data-status="NASA SAMPAYAN"] {
+      background-color: rgba(76, 201, 240, 0.9);
+    }
+
+    #rope-status[data-status="HINDI NASA SAMPAYAN"] {
+      background-color: rgba(247, 37, 133, 0.9);
+      white-space: nowrap;
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+
+    .weather-icon-mini {
+      width: 18px;
+      height: 18px;
+      margin-left: 4px;
+      position: relative;
+    }
+
+    .weather-icon-mini::before {
+      content: "";
+      position: absolute;
+      top: -2px;
+      left: -2px;
+      right: -2px;
+      bottom: -2px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+      z-index: -1;
+    }
+
+    .sun-icon {
+      background: linear-gradient(135deg, #FFD700, #FFA500);
+      border-radius: 50%;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+      animation: sunGlow 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes sunGlow {
+      0% { box-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
+      100% { box-shadow: 0 0 20px rgba(255, 215, 0, 0.8); }
+    }
+
+    .sun-icon::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 60%;
+      height: 60%;
+      background: #FFEC80;
+      border-radius: 50%;
+      filter: blur(2px);
+    }
+
+    .sun-rays {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 120%;
+      height: 120%;
+      background: radial-gradient(circle, transparent 30%, rgba(255, 215, 0, 0.3) 30%);
+    }
+
+    .rain-icon {
+      background: linear-gradient(135deg, #4361ee, #3a0ca3);
+      border-radius: 50%;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 10px rgba(67, 97, 238, 0.5);
+    }
+
+    .rain-icon::before {
+      content: "";
+      position: absolute;
+      top: 30%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 60%;
+      height: 60%;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 50%;
+    }
+
+    .rain-drops {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+    }
+
+    .rain-drops::before,
+    .rain-drops::after,
+    .rain-drops span {
+      content: "";
+      position: absolute;
+      width: 2px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.7);
+      border-radius: 1px;
+      animation: rainFall 1.5s linear infinite;
+    }
+
+    .rain-drops::before {
+      left: 20%;
+      top: -10px;
+      animation-delay: 0s;
+    }
+
+    .rain-drops::after {
+      left: 50%;
+      top: -10px;
+      animation-delay: 0.3s;
+    }
+
+    .rain-drops span {
+      left: 80%;
+      top: -10px;
+      animation-delay: 0.6s;
+    }
+
+    @keyframes rainFall {
+      0% {
+        transform: translateY(-10px);
+        opacity: 0;
+      }
+      20% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(20px);
+        opacity: 0;
+      }
+    }
+
+    .clothesline-container {
+      width: 100%;
+      height: 70px;
+      position: relative;
+      overflow: hidden;
+      background-image: linear-gradient(to right, #8B5E3C, #B68F64);
+      background-size: 100% 2px;
+      background-repeat: no-repeat;
+      background-position: top center;
+      margin-top: 20px;
+      transition: all 0.4s ease;
+    }
+
+    .clothes-wrapper {
+      position: absolute;
+      width: 50px;
+      animation: sway 2s ease-in-out infinite alternate;
+      transform-origin: top center;
+    }
+
+    .clothes {
+      width: 100%;
+      height: auto;
+      transition: transform 0.8s cubic-bezier(0.33, 1, 0.68, 1), opacity 0.8s ease;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+    }
+
+    @keyframes sway {
+      0% { transform: rotate(-6deg); }
+      100% { transform: rotate(6deg); }
+    }
+
+    .move-right {
+      transform: translateX(400px);
+      opacity: 0;
+    }
+
+    .move-left {
+      transform: translateX(0);
+      opacity: 1;
+    }
+
+    .gear-end {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      top: -8px;
+    }
+
+    .gear-end svg {
+      width: 100%;
+      height: 100%;
+      fill: #495057;
+      transition: transform 0.6s ease;
+    }
+
+    #left-gear { left: -12px; transform-origin: center; }
+    #right-gear { right: -12px; transform-origin: center; }
+
+    #shirt-wrapper { left: 10px; }
+    #shorts-wrapper { left: 80px; }
+    #jacket-wrapper { left: 150px; }
+    #skirt-wrapper { left: 220px; }
+    #socks-wrapper { left: 290px; }
+
+    .bottom-container {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      margin-top: 10px;
+      background-color: rgba(255, 255, 255, 0.9);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: all 0.4s ease;
+    }
+
+    .bottom-container:hover {
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+      transform: translateY(-2px);
+    }
+
+/* Updated button container styles */
+.button-container {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  background-color: rgba(255, 255, 255, 0.95);
+  padding: 16px 20px;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-bottom: none;
+  z-index: 1000;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+/* Modern minimalist button styles */
+.btn-custom {
+  font-size: 14px;
+  padding: 12px 24px;
+  border-radius: 12px;
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  box-shadow: 0 2px 6px rgba(67, 97, 238, 0.2);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-custom::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.5);
+  opacity: 0;
+  border-radius: 100%;
+  transform: scale(1, 1) translate(-50%, -50%);
+  transform-origin: 50% 50%;
+}
+
+.btn-custom:hover {
+  background-color: var(--secondary-color);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(67, 97, 238, 0.3);
+}
+
+.btn-custom:active {
+  transform: translateY(0);
+}
+
+.btn-custom:focus:not(:active)::after {
+  animation: ripple 0.6s ease-out;
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(0, 0);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(20, 20);
+    opacity: 0;
+  }
+}
+
+/* Dark mode adjustments */
+.dark-mode .button-container {
+  background-color: rgba(30, 30, 30, 0.95);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.dark-mode .btn-custom {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.dark-mode .btn-custom:hover {
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+}
+
+/* Responsive adjustments */
+@media (max-width: 480px) {
+  .button-container {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+  
+  .btn-custom {
+    font-size: 13px;
+    padding: 10px 18px;
+  }
+}
+
+    .btn-custom {
+      font-size: 14px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      transition: all 0.2s ease;
+      font-weight: 500;
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-custom:hover {
+      background-color: var(--secondary-color);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    .btn-custom:active {
+      transform: translateY(0);
+    }
+
+   .weather-header {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 16px 0; /* Changed from padding: 16px; to remove horizontal padding */
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  margin-bottom: 20px;
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.4s ease;
+}
+
+    .weather-header:hover {
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+      transform: translateY(-2px);
+    }
+
+    .weather-left h1 {
+      font-size: 20px;
+      margin: 0;
+      font-weight: 600;
+      color: var(--text-color);
+    }
+
+    .weather-location {
+      display: flex;
+      align-items: center;
+      font-size: 12px;
+      margin-top: 4px;
+      color: #6c757d;
+    }
+
+    .weather-location img {
+      width: 14px;
+      height: 14px;
+      margin-right: 6px;
+    }
+
+      .weather-icon-container {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .weather-icon {
+      width: 36px;
+      height: 36px;
+      transition: transform 0.3s ease;
+    }
+
+    .weather-icon:hover {
+      transform: scale(1.1);
+    }
+.bottom-container {
+  margin-bottom: 100px; /* Add space at the bottom for the fixed button container */
+}
+    #temperature-indicator {
+      font-size: 14px;
+      font-weight: 500;
+      margin-top: 2px;
+      color: var(--text-color);
+    }
+
+    #weather-status {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background-color: rgba(67, 97, 238, 0.1);
+      color: var(--primary-color);
+      margin-bottom: 4px;
+      transition: all 0.3s ease;
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 240px !important;
+      margin-top: 16px;
+    }
+
+   @media (max-width: 480px) {
+  body {
+    padding: 16px;
+    padding-top: 120px; /* Add padding to body to account for fixed header */
+  }
+
+ .weather-header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 1000;
+        max-width: 100%;
+        border-radius: 0 0 16px 16px;
+        margin: 0;
+        padding: 5px 10px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+      }
+
+  .weather-left, .weather-icon-container {
+    padding: 8px; /* Add some padding to the inner elements instead */
+  }
+
+  /* Rest of your existing media query styles... */
+  .weather-header h1 {
+    font-size: 18px;
+  }
+
+  .weather-location {
+    font-size: 11px;
+  }
+
+  .weather-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  #temperature-indicator {
+    font-size: 13px;
+  }
+
+  .clothesline-wrapper {
+    max-width: 340px;
+  }
+
+  .clothesline-container {
+    height: 60px;
+  }
+
+  .clothes-wrapper {
+    width: 40px;
+  }
+
+  #shirt-wrapper { left: 10px; }
+  #shorts-wrapper { left: 80px; }
+  #jacket-wrapper { left: 170px; }
+  #skirt-wrapper { left: 230px; }
+  #socks-wrapper { left: 300px; }
+
+  .gear-end {
+    width: 20px;
+    height: 20px;
+    top: -6px;
+  }
+
+  #left-gear { left: -10px; }
+  #right-gear { right: -10px; }
+
+  .btn-custom {
+    font-size: 13px;
+    padding: 8px 16px;
+  }
+}
+       /* Header Icons */
+    .header-icons {
+      display: flex;
+      gap: 8px;
+      margin-right: 12px;
+    }
+    
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    }
+    
+    .icon-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+    
+    .icon-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: #495057;
+    }
+    
+    .dark-mode-icon {
+      position: relative;
+    }
+    
+    .dark-mode-icon .moon {
+      transition: all 0.3s ease;
+    }
+    
+    .dark-mode-icon .sun {
+      position: absolute;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: all 0.3s ease;
+    }
+    
+    .notification-icon {
+      position: relative;
+    }
+    
+    .notification-badge {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 6px;
+      height: 6px;
+      background-color: #FF3B30;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+    }
+    /* Alert Modal Styles */
+.alert-modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 2000;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  backdrop-filter: blur(4px);
+}
+
+.alert-modal.show {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  opacity: 1;
+}
+
+.alert-modal-content {
+  width: 90%;
+  max-width: 350px;
+  background-color: white;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+  transform: translateY(20px);
+  transition: transform 0.3s ease;
+}
+
+.alert-modal.show .alert-modal-content {
+  transform: translateY(0);
+}
+
+.alert-modal-header {
+  padding: 16px 20px;
+  background-color: #4361ee;
+  color: white;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.alert-modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.alert-modal-close {
+  font-size: 24px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.alert-modal-close:hover {
+  transform: scale(1.1);
+}
+
+.alert-modal-body {
+  padding: 20px;
+  text-align: center;
+}
+
+.alert-modal-body p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #333;
+}
+
+.alert-modal-footer {
+  padding: 16px 20px;
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid #eee;
+}
+
+.alert-modal-button {
+  padding: 8px 20px;
+  background-color: #4361ee;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.alert-modal-button:hover {
+  background-color: #3a56e8;
+}
+
+/* Dark mode styles for modal */
+.dark-mode .alert-modal-content {
+  background-color: #1e1e1e;
+  border: 1px solid #333;
+}
+
+.dark-mode .alert-modal-body p {
+  color: #f0f0f0;
+}
+
+.dark-mode .alert-modal-footer {
+  border-top: 1px solid #333;
+}
+/* Modern Minimalist Alert Modal */
+.alert-weather-container {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  margin: 0 auto 15px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.alert-weather-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  opacity: 0.2;
+  transition: all 0.8s ease;
+}
+
+.alert-weather-icon {
+  position: relative;
+  z-index: 1;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Sunny effect */
+.alert-sunny-bg {
+  background: radial-gradient(circle, #FFECB3 0%, #FFC107 100%);
+  animation: alertSunPulse 8s infinite alternate;
+}
+
+@keyframes alertSunPulse {
+  0% { opacity: 0.2; transform: scale(1); }
+  100% { opacity: 0.3; transform: scale(1.1); }
+}
+
+.alert-sun-icon {
+  background: linear-gradient(135deg, #FFD700, #FFA500);
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+}
+
+.alert-sun-icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 60%;
+  height: 60%;
+  background: #FFEC80;
+  border-radius: 50%;
+  filter: blur(3px);
+}
+
+.alert-sun-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 120%;
+  height: 120%;
+  background: radial-gradient(circle, transparent 40%, rgba(255, 215, 0, 0.2) 40%);
+  animation: alertSunRotate 20s linear infinite;
+}
+
+@keyframes alertSunRotate {
+  0% { transform: translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* Rainy effect */
+.alert-rainy-bg {
+  background: linear-gradient(135deg, #4A6FA5, #166088);
+  animation: alertRainPulse 5s infinite alternate;
+}
+
+@keyframes alertRainPulse {
+  0% { opacity: 0.15; }
+  100% { opacity: 0.25; }
+}
+
+.alert-rain-icon {
+  background: linear-gradient(135deg, #4361ee, #3a0ca3);
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 20px rgba(67, 97, 238, 0.5);
+}
+
+.alert-rain-icon::before {
+  content: "";
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60%;
+  height: 60%;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 50%;
+}
+
+.alert-rain-drops {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.alert-rain-drops::before,
+.alert-rain-drops::after,
+.alert-rain-drops span {
+  content: "";
+  position: absolute;
+  width: 2px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 1px;
+  animation: alertRainFall 1.5s linear infinite;
+}
+
+.alert-rain-drops::before {
+  left: 20%;
+  top: -10px;
+  animation-delay: 0s;
+}
+
+.alert-rain-drops::after {
+  left: 50%;
+  top: -10px;
+  animation-delay: 0.3s;
+}
+
+.alert-rain-drops span {
+  left: 80%;
+  top: -10px;
+  animation-delay: 0.6s;
+}
+
+@keyframes alertRainFall {
+  0% {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+}
+
+/* Cloudy effect */
+.alert-cloudy-bg {
+  background: linear-gradient(135deg, #E3E5E8, #B0B5BA);
+  animation: alertCloudPulse 6s infinite alternate;
+}
+
+@keyframes alertCloudPulse {
+  0% { opacity: 0.15; }
+  100% { opacity: 0.25; }
+}
+
+.alert-cloud-icon {
+  background: linear-gradient(135deg, #f0f0f0, #d0d0d0);
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 20px rgba(200, 200, 200, 0.5);
+}
+
+.alert-cloud-icon::before,
+.alert-cloud-icon::after {
+  content: "";
+  position: absolute;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  filter: blur(5px);
+}
+
+.alert-cloud-icon::before {
+  width: 50px;
+  height: 30px;
+  top: 15px;
+  left: 5px;
+}
+
+.alert-cloud-icon::after {
+  width: 30px;
+  height: 20px;
+  top: 25px;
+  right: 10px;
+}
+
+/* Dark mode adjustments */
+.dark-mode .alert-sun-icon {
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+}
+
+.dark-mode .alert-rain-icon {
+  box-shadow: 0 0 20px rgba(67, 97, 238, 0.3);
+}
+
+.dark-mode .alert-cloud-icon {
+  box-shadow: 0 0 20px rgba(200, 200, 200, 0.3);
+}
+/* Floating animation for weather container */
+@keyframes alertFloat {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-10px); }
+}
+/* Raindrop Sensor Container Styles */
+.raindrop-container {
+  width: 100%;
+  max-width: 350px;
+  background-color: rgba(255, 255, 255, 0.9);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  margin-top: 16px;
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.4s ease;
+}
+
+.raindrop-container:hover {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  transform: translateY(-2px);
+}
+
+.raindrop-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #4361ee;
+}
+
+.raindrop-header svg {
+  fill: #4361ee;
+}
+
+.raindrop-level {
+  width: 100%;
+  height: 24px;
+  background-color: rgba(67, 97, 238, 0.1);
+  border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+}
+
+.raindrop-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #4361ee, #3a0ca3);
+  border-radius: 12px;
+  transition: width 0.5s ease;
+}
+
+.raindrop-value {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  color: white;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+}
+
+/* Dark mode adjustments */
+.dark-mode .raindrop-container {
+  background-color: rgba(30, 30, 30, 0.9);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.dark-mode .raindrop-header {
+  color: #4a6cf7;
+}
+
+.dark-mode .raindrop-header svg {
+  fill: #4a6cf7;
+}
+
+.dark-mode .raindrop-level {
+  background-color: rgba(74, 108, 247, 0.1);
+}
+ /* Add this at the very end of the style section to override previous rules */
+  @media (max-width: 480px) {
+    body {
+      overflow-y: auto;
+      height: auto;
+      min-height: 100vh;
+    }
+    
+    .button-container {
+      position: fixed;
+    }
+    
+    .bottom-container {
+      margin-bottom: 90px; /* Ensure enough space for the fixed buttons */
+    }
+  }
+  </style>
+</head>
+<body>
+  <div class="weather-bg default-effect"></div>
+  
+  <div class="weather-header">
+    <div class="weather-left">
+      <h1>Uulan ba?</h1>
+      <div class="weather-location">
+        <img src="https://cdn-icons-png.flaticon.com/512/684/684908.png" alt="location icon">
+        <span>Ibajay, Aklan</span>
+      </div>
+    </div>
+       <div class="weather-icon-container">
+      <div class="header-icons">
+        <div class="icon-btn notification-icon">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+          </svg>
+          <span class="notification-badge"></span>
+        </div>
+        <div class="icon-btn dark-mode-icon">
+          <svg class="moon" viewBox="0 0 24 24">
+            <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1-8.313-12.454z"/>
+          </svg>
+          <svg class="sun" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+        </div>
+      </div>
+      <div>
+        <div id="weather-status">--</div>
+        <img src="" alt="Weather Icon" class="weather-icon" id="weather-icon">
+        <div id="temperature-indicator">--°C</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="clothesline-wrapper">
+    <div id="rope-status">--<span class="weather-icon-mini" id="rope-weather-icon"></span></div>
+    
+    <div class="clothesline-container">
+      <div class="gear-end" id="left-gear">
+        <svg viewBox="0 0 512 512"><path d="M487.4 315.7..."/></svg>
+      </div>
+      
+      <div class="gear-end" id="right-gear">
+        <svg viewBox="0 0 512 512"><path d="M487.4 315.7..."/></svg>
+      </div>
+
+      <div class="clothes-wrapper sway" id="shirt-wrapper">
+        <img src="pngtree-hanger-design-t-shirt-indoor-vector-picture-image_10492807.png" class="clothes move-left" alt="Shirt" />
+      </div>
+      <div class="clothes-wrapper sway" id="shorts-wrapper">
+        <img src="short-pants-hanger-short-pants-hanger-laundry-icon-258207897-removebg-preview (1).png" class="clothes move-left" alt="Shorts" />
+      </div>
+      <div class="clothes-wrapper sway" id="jacket-wrapper">
+        <img src="jacket-in-hanger-illustration-vector-removebg-preview.png" class="clothes move-left" alt="Jacket" />
+      </div>
+      <div class="clothes-wrapper sway" id="skirt-wrapper">
+        <img src="woman-dress-concepts-vector-removebg-preview.png" class="clothes move-left" alt="Skirt" />
+      </div>
+      <div class="clothes-wrapper sway" id="socks-wrapper">
+        <img src="illustration-of-socks-hanging-vector-removebg-preview.png" class="clothes move-left" alt="Socks" />
+      </div>
+    </div>
+  </div>
+<!-- Add this right after the clothesline-wrapper div -->
+<div class="raindrop-container">
+  <div class="raindrop-header">
+    <svg viewBox="0 0 24 24" width="18" height="18">
+      <path fill="currentColor" d="M12,2A7,7 0 0,1 19,9C19,11.38 17.81,13.47 16,14.74V17A1,1 0 0,1 15,18H9A1,1 0 0,1 8,17V14.74C6.19,13.47 5,11.38 5,9A7,7 0 0,1 12,2M9,21V20H15V21A1,1 0 0,1 14,22H10A1,1 0 0,1 9,21M12,4A5,5 0 0,0 7,9C7,11.05 8.23,12.81 10,13.58V16H14V13.58C15.77,12.81 17,11.05 17,9A5,5 0 0,0 12,4Z"/>
+    </svg>
+    <span>RAINDROP LEVEL</span>
+  </div>
+  <div class="raindrop-level">
+    <div class="raindrop-fill" id="raindrop-fill"></div>
+    <span class="raindrop-value" id="raindrop-value">0%</span>
+  </div>
+</div>
+  <div class="bottom-container">
+    <canvas id="weatherChart"></canvas>
+  </div>
+
+  <div class="button-container">
+    <button class="btn btn-custom" onclick="rotateServo(360)">ISAMPÁY ANG DAMIT</button>
+    <button class="btn btn-custom" onclick="rotateServo(0)">HUWAG ISAMPÁY</button>
+  </div>
+<!-- Rain Alert Modal -->
+<div class="alert-modal" id="alertModal">
+  <div class="alert-modal-content">
+    <div class="alert-modal-header">
+      <h3>Weather Alert</h3>
+      <span class="alert-modal-close">&times;</span>
+    </div>
+    <div class="alert-modal-body">
+      <div class="alert-weather-container" id="alertWeatherContainer">
+        <div class="alert-weather-icon" id="alertWeatherIcon"></div>
+        <div class="alert-weather-bg"></div>
+      </div>
+      <p id="alertMessage">No active weather alerts</p>
+    </div>
+    <div class="alert-modal-footer">
+      <button class="alert-modal-button">Got it</button>
+    </div>
+  </div>
+</div>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBo41yfxA-XuM4nF4ISYW2_B5qTSW45AtY",
+  authDomain: "vending-31018.firebaseapp.com",
+  databaseURL: "https://vending-31018-default-rtdb.firebaseio.com",
+  projectId: "vending-31018",
+  storageBucket: "vending-31018.appspot.com",
+  messagingSenderId: "538188463039",
+  appId: "1:538188463039:web:d6936de3ef361a3f1f3f0a"
+};
+
+firebase.initializeApp(firebaseConfig);
+const database = firebase.database();
+
+let gearAngle = 0;
+let weatherChart = null;
+
+// Function to update UI based on angle
+function updateUIBasedOnAngle(angle) {
+  document.querySelectorAll(".clothes").forEach(item => {
+    item.classList.remove(angle === 0 ? "move-left" : "move-right");
+    item.classList.add(angle === 0 ? "move-right" : "move-left");
+  });
+
+  // Set gear rotation based on angle
+  gearAngle = angle === 0 ? 180 : 0;
+  document.querySelector("#left-gear svg").style.transform = `rotate(${gearAngle}deg)`;
+  document.querySelector("#right-gear svg").style.transform = `rotate(${gearAngle}deg)`;
+  
+  // Update rope status
+  const ropeStatusElement = document.getElementById('rope-status');
+  if (angle === 0) {
+    ropeStatusElement.textContent = "HINDI NASA SAMPAYAN";
+    ropeStatusElement.setAttribute('data-status', 'HINDI NASA SAMPAYAN');
+  } else {
+    ropeStatusElement.textContent = "NASA SAMPAYAN";
+    ropeStatusElement.setAttribute('data-status', 'NASA SAMPAYAN');
+  }
+}
+
+// Add immediate visual feedback
+function rotateServo(angle) {
+  // Immediate UI update
+  updateUIBasedOnAngle(angle);
+  
+  // Then send to Firebase
+  database.ref("servo/angle").set(angle)
+    .then(() => console.log("Angle updated in Firebase"))
+    .catch(error => console.error("Error updating angle:", error));
+}
+// Add button press animation for immediate feedback
+document.querySelectorAll('.btn-custom').forEach(button => {
+  button.addEventListener('click', function() {
+    this.style.transform = 'scale(0.95)';
+    setTimeout(() => {
+      this.style.transform = '';
+    }, 150);
+  });
+});
+// Listen for angle changes in Firebase
+function setupFirebaseListener() {
+  database.ref("servo/angle").on("value", (snapshot) => {
+    const angle = snapshot.val();
+    if (angle !== null) {
+      updateUIBasedOnAngle(angle);
+    }
+  });
+}
+
+// Get initial angle from Firebase
+function getInitialAngle() {
+  database.ref("servo/angle").once("value")
+    .then((snapshot) => {
+      const angle = snapshot.val();
+      if (angle !== null) {
+        updateUIBasedOnAngle(angle);
+      } else {
+        // Initialize with default value if none exists
+        rotateServo(0);
+      }
+    })
+    .catch(error => console.error("Error getting initial angle:", error));
+}
+
+function updateRopeWeatherIcon(isRaining) {
+  const iconContainer = document.getElementById('rope-weather-icon');
+  iconContainer.innerHTML = '';
+  
+  if (isRaining) {
+    const rainIcon = document.createElement('div');
+    rainIcon.className = 'rain-icon';
+    rainIcon.innerHTML = '<div class="rain-drops"><span></span></div>';
+    iconContainer.appendChild(rainIcon);
+  } else {
+    const sunIcon = document.createElement('div');
+    sunIcon.className = 'sun-icon';
+    sunIcon.innerHTML = '<div class="sun-rays"></div>';
+    iconContainer.appendChild(sunIcon);
+  }
+}
+
+function createWeatherEffects(weatherType) {
+  const weatherBg = document.querySelector('.weather-bg');
+  weatherBg.className = 'weather-bg'; // Reset classes
+  
+  // Remove all existing weather effect elements
+  document.querySelectorAll('.rain-drop, .sun-ray, .cloud').forEach(el => el.remove());
+  
+  // Set the base background class
+  if (weatherType === 'sunny') {
+    weatherBg.classList.add('sun-effect');
+    
+    // Create sun rays
+    for (let i = 0; i < 3; i++) {
+      const ray = document.createElement('div');
+      ray.className = 'sun-ray';
+      ray.style.width = `${100 + i * 50}vw`;
+      ray.style.height = `${100 + i * 50}vh`;
+      ray.style.left = `${i * 10}%`;
+      ray.style.top = `${i * 5}%`;
+      ray.style.animationDelay = `${i * 0.5}s`;
+      document.body.appendChild(ray);
+    }
+    
+  } else if (weatherType === 'rainy') {
+    weatherBg.classList.add('rain-effect');
+    
+    // Create rain drops
+    for (let i = 0; i < 30; i++) {
+      const drop = document.createElement('div');
+      drop.className = 'rain-drop';
+      drop.style.left = `${Math.random() * 100}vw`;
+      drop.style.animationDuration = `${0.5 + Math.random() * 1}s`;
+      drop.style.animationDelay = `${Math.random() * 2}s`;
+      drop.style.height = `${10 + Math.random() * 20}px`;
+      drop.style.opacity = 0.3 + Math.random() * 0.5;
+      document.body.appendChild(drop);
+    }
+    
+  } else if (weatherType === 'cloudy') {
+    weatherBg.classList.add('cloud-effect');
+    
+    // Create clouds
+    for (let i = 0; i < 4; i++) {
+      const cloud = document.createElement('div');
+      cloud.className = 'cloud';
+      cloud.style.width = `${100 + Math.random() * 100}px`;
+      cloud.style.height = `${50 + Math.random() * 50}px`;
+      cloud.style.left = `${-150 + Math.random() * 100}px`;
+      cloud.style.top = `${10 + Math.random() * 70}vh`;
+      cloud.style.animationDuration = `${30 + Math.random() * 30}s`;
+      document.body.appendChild(cloud);
+    }
+    
+  } else {
+    weatherBg.classList.add('default-effect');
+  }
+}
+
+async function fetchWeather() {
+  const apiKey = "933aaef4bc884459a19113801251607";
+  const location = "Ibajay, Aklan";
+
+  try {
+    const res = await fetch(`https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${encodeURIComponent(location)}&aqi=no`);
+    const data = await res.json();
+    
+    // Use the icon URL directly from the API response
+    const iconUrl = data.current.condition.icon;
+    document.getElementById("weather-icon").src = iconUrl.startsWith('//') ? `https:${iconUrl}` : iconUrl;
+    
+    document.querySelector(".weather-location span").textContent = `${data.location.name}, ${data.location.region}`;
+    document.getElementById("temperature-indicator").textContent = `${data.current.temp_c}°C`;
+    
+    const isRaining = data.current.precip_mm > 0 || 
+                     data.current.condition.text.toLowerCase().includes('rain') || 
+                     data.current.condition.text.toLowerCase().includes('shower');
+    document.getElementById("weather-status").textContent = isRaining ? "Rainy" : (data.current.cloud > 30 ? "Cloudy" : "Sunny");
+    updateRopeWeatherIcon(isRaining);
+    
+    // Set weather effects
+    const isCloudy = !isRaining && (data.current.condition.text.toLowerCase().includes('cloud') || 
+                    data.current.cloud > 30);
+    if (isRaining) {
+      createWeatherEffects('rainy');
+    } else if (isCloudy) {
+      createWeatherEffects('cloudy');
+    } else {
+      createWeatherEffects('sunny');
+    }
+    
+  } catch (error) {
+    console.error("Weather fetch failed:", error);
+    createWeatherEffects('default');
+  }
+}
+
+async function fetchForecastAndRenderChart() {
+  const apiKey = "933aaef4bc884459a19113801251607";
+  const location = "Ibajay, Aklan";
+
+  try {
+    const res = await fetch(`https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${encodeURIComponent(location)}&days=7&aqi=no&alerts=no`);
+    const data = await res.json();
+    const forecastDays = data.forecast.forecastday;
+
+    const labels = [];
+    const rainStatus = [];
+    const barColors = [];
+
+    const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const now = new Date();
+    const currentHour = now.getHours();
+
+    forecastDays.forEach((day, index) => {
+      const dateObj = new Date(day.date);
+      const dayLabel = daysOfWeek[dateObj.getDay()];
+      labels.push(dayLabel);
+
+      const hourData = day.hour[currentHour];
+      const isRain = hourData.will_it_rain === 1;
+      rainStatus.push(isRain ? 1 : 0.5);
+      barColors.push(isRain ? "rgba(67, 97, 238, 0.7)" : "rgba(255, 193, 7, 0.7)");
+    });
+
+    const ctx = document.getElementById('weatherChart').getContext('2d');
+    if (weatherChart) weatherChart.destroy();
+
+    weatherChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Rain Forecast',
+          data: rainStatus,
+          backgroundColor: barColors,
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: function (context) {
+                return rainStatus[context.dataIndex] === 1 ? "Rain" : "Sunny";
+              }
+            }
+          },
+          legend: { display: false }
+        },
+        scales: {
+          y: {
+            min: 0,
+            max: 1.2,
+            ticks: {
+              callback: value => value === 1 ? "Rain" : "Sunny"
+            },
+            title: {
+              display: true,
+              text: 'Weather'
+            }
+          },
+          x: {
+            ticks: {
+              font: {
+                size: 12
+              },
+              autoSkip: false,
+              maxRotation: 0,
+              minRotation: 0
+            },
+            title: {
+              display: true,
+              text: 'Day'
+            },
+            barThickness: 20,
+            maxBarThickness: 25,
+            categoryPercentage: 0.6,
+            barPercentage: 0.7
+          }
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error("Forecast fetch failed:", error);
+  }
+}
+
+// Dark mode toggle
+function setupDarkModeToggle() {
+  const darkModeBtn = document.querySelector('.dark-mode-icon');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  
+  // Set initial mode based on preference
+  if (prefersDark) {
+    document.body.classList.add('dark-mode');
+    darkModeBtn.querySelector('.moon').style.opacity = '0';
+    darkModeBtn.querySelector('.moon').style.transform = 'scale(0.5)';
+    darkModeBtn.querySelector('.sun').style.opacity = '1';
+    darkModeBtn.querySelector('.sun').style.transform = 'scale(1)';
+  }
+  
+  darkModeBtn.addEventListener('click', () => {
+    document.body.classList.toggle('dark-mode');
+    
+    const moon = darkModeBtn.querySelector('.moon');
+    const sun = darkModeBtn.querySelector('.sun');
+    
+    if (document.body.classList.contains('dark-mode')) {
+      moon.style.opacity = '0';
+      moon.style.transform = 'scale(0.5)';
+      sun.style.opacity = '1';
+      sun.style.transform = 'scale(1)';
+    } else {
+      moon.style.opacity = '1';
+      moon.style.transform = 'scale(1)';
+      sun.style.opacity = '0';
+      sun.style.transform = 'scale(0.5)';
+    }
+  });
+}
+
+// Add dark mode variables
+function addDarkModeStyles() {
+  const style = document.createElement('style');
+  style.textContent = `
+    .dark-mode {
+      --bg-color: #121212;
+      --text-color: #f8f9fa;
+      --primary-color: #4a6cf7;
+      --secondary-color: #3a56e8;
+    }
+    
+    .dark-mode .weather-header,
+    .dark-mode .clothesline-wrapper,
+    .dark-mode .bottom-container {
+      background-color: rgba(30, 30, 30, 0.9);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .dark-mode .icon-btn {
+      background: rgba(30, 30, 30, 0.9);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .dark-mode .icon-btn svg {
+      fill: #f8f9fa;
+    }
+    
+    .dark-mode .weather-location {
+      color: #adb5bd;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+// Notification and Alert Modal functionality
+function setupNotification() {
+  const notificationBtn = document.querySelector('.notification-icon');
+  const modal = document.getElementById('alertModal');
+  const closeBtn = document.querySelector('.alert-modal-close');
+  const confirmBtn = document.querySelector('.alert-modal-button');
+  
+  // Check if it's raining and clothes are out
+  function checkRainAlert() {
+    const isRaining = document.getElementById('weather-status').textContent === 'Rainy';
+    const clothesOut = document.getElementById('rope-status').textContent === 'NASA SAMPAYAN';
+    
+    return isRaining && clothesOut;
+  }
+  
+  // Update alert modal content with modern weather animations
+  function updateAlertModal() {
+    const alertNeeded = checkRainAlert();
+    const weatherStatus = document.getElementById('weather-status').textContent;
+    const alertContainer = document.getElementById('alertWeatherContainer');
+    const alertIcon = document.getElementById('alertWeatherIcon');
+    const alertBg = document.querySelector('.alert-weather-bg');
+    const alertMessage = document.getElementById('alertMessage');
+
+    // Clear previous elements
+    alertIcon.innerHTML = '';
+    alertBg.className = 'alert-weather-bg';
+    
+    // Set background and icon based on weather
+    if (weatherStatus === 'Rainy') {
+      alertBg.classList.add('alert-rainy-bg');
+      
+      // Create animated rain icon
+      const rainIcon = document.createElement('div');
+      rainIcon.className = 'alert-rain-icon';
+      rainIcon.innerHTML = `
+        <div class="alert-rain-drops">
+          <span></span>
+        </div>
+      `;
+      alertIcon.appendChild(rainIcon);
+      
+      alertMessage.textContent = alertNeeded 
+        ? 'Rain detected! Your clothes are outside and need to be taken in.'
+        : 'Rain detected, but your clothes are safely inside.';
+      
+    } else if (weatherStatus === 'Sunny') {
+      alertBg.classList.add('alert-sunny-bg');
+      
+      // Create animated sun icon
+      const sunIcon = document.createElement('div');
+      sunIcon.className = 'alert-sun-icon';
+      sunIcon.innerHTML = '<div class="alert-sun-rays"></div>';
+      alertIcon.appendChild(sunIcon);
+      
+      alertMessage.textContent = 'No rain detected. Your clothes can stay outside.';
+      
+    } else { // Cloudy/default
+      alertBg.classList.add('alert-cloudy-bg');
+      
+      // Create cloud icon
+      const cloudIcon = document.createElement('div');
+      cloudIcon.className = 'alert-cloud-icon';
+      alertIcon.appendChild(cloudIcon);
+      
+      alertMessage.textContent = 'Cloudy weather. No immediate rain expected.';
+    }
+    
+    // Add subtle floating animation to container
+    alertContainer.style.animation = 'alertFloat 6s ease-in-out infinite alternate';
+  }
+  
+  // Show modal
+  function showModal() {
+    updateAlertModal();
+    modal.classList.add('show');
+  }
+  
+  // Hide modal
+  function hideModal() {
+    modal.classList.remove('show');
+  }
+  
+  // Event listeners
+  notificationBtn.addEventListener('click', showModal);
+  closeBtn.addEventListener('click', hideModal);
+  confirmBtn.addEventListener('click', hideModal);
+  
+  // Close modal when clicking outside
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) {
+      hideModal();
+    }
+  });
+
+ // Listen for raindrop sensor changes
+database.ref("raindrop/percentage").on("value", (snapshot) => {
+  const percentage = snapshot.val();
+  if (percentage !== null) {
+    const rainPercentage = Math.min(100, Math.max(0, percentage));
+    document.getElementById("raindrop-fill").style.width = `${rainPercentage}%`;
+    document.getElementById("raindrop-value").textContent = `${rainPercentage}%`;
+    
+    // Change color based on level
+    const fillElement = document.getElementById("raindrop-fill");
+    if (rainPercentage >= 100) {
+      fillElement.style.background = "linear-gradient(90deg, #f72585, #b5179e)";
+    } else if (rainPercentage > 50) {
+      fillElement.style.background = "linear-gradient(90deg, #4361ee, #3a0ca3)";
+    } else {
+      fillElement.style.background = "linear-gradient(90deg, #4cc9f0, #4895ef)";
+    }
+    
+    console.log(`Raindrop level updated: ${rainPercentage}%`);
+  }
+});
+
+  // Check for alerts periodically
+  setInterval(() => {
+    if (checkRainAlert()) {
+      // Show red dot on notification icon
+      document.querySelector('.notification-badge').style.backgroundColor = '#FF3B30';
+    } else {
+      // Show gray dot if no alert
+      document.querySelector('.notification-badge').style.backgroundColor = '#30DB5B';
+    }
+  }, 60000); // Check every minute
+}
+
+function initApp() {
+  // Set up Firebase listener for real-time updates
+  setupFirebaseListener();
+  
+  // Get initial angle from Firebase
+  getInitialAngle();
+  
+  // Set up UI components
+  setupNotification();
+  addDarkModeStyles();
+  setupDarkModeToggle();
+  
+  // Fetch initial data
+  fetchWeather();
+  fetchForecastAndRenderChart();
+}
+
+// Start the application
+document.addEventListener('DOMContentLoaded', initApp);
+
+// Auto-refresh weather every 5 minutes
+setInterval(() => {
+  fetchWeather();
+  fetchForecastAndRenderChart();
+}, 5 * 60 * 1000);
+
+</script>
+</body>
+</html>
